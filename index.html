@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Salon - Booking & Queue System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .ticket-print {
+            width: 280px;
+            padding: 20px;
+            background: white;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { position: absolute; left: 0; top: 0; }
+        }
+        .queue-display {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        }
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav id="navbar" class="bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-2 cursor-pointer" onclick="showPage('booking')">
+                    <i class="fas fa-cut text-2xl"></i>
+                    <span class="text-xl font-bold">Smart Salon</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="showPage('booking')" class="hover:bg-white/20 px-3 py-2 rounded-lg transition">
+                        <i class="fas fa-calendar-plus mr-1"></i> Book Now
+                    </button>
+                    <button onclick="showPage('check')" class="hover:bg-white/20 px-3 py-2 rounded-lg transition">
+                        <i class="fas fa-search mr-1"></i> Check Status
+                    </button>
+                    <button onclick="showPage('display')" class="hover:bg-white/20 px-3 py-2 rounded-lg transition">
+                        <i class="fas fa-tv mr-1"></i> Queue Display
+                    </button>
+                    <div id="authButtons">
+                        <button onclick="showPage('login')" class="bg-white text-purple-600 px-4 py-2 rounded-lg font-medium hover:bg-gray-100 transition">
+                            <i class="fas fa-sign-in-alt mr-1"></i> Login
+                        </button>
+                    </div>
+                    <div id="userMenu" class="hidden items-center space-x-3">
+                        <span id="userName" class="font-medium"></span>
+                        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 px-3 py-2 rounded-lg transition">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Booking Page -->
+    <div id="bookingPage" class="page active">
+        <div class="max-w-4xl mx-auto py-12 px-4">
+            <div class="text-center mb-10">
+                <h1 class="text-4xl font-bold text-gray-800 mb-3">Book Your Appointment</h1>
+                <p class="text-gray-600">Select a service and get your ticket instantly</p>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <form id="bookingForm" onsubmit="submitBooking(event)">
+                    <div class="grid md:grid-cols-2 gap-6 mb-6">
+                        <div>
+                            <label class="block text-gray-700 font-medium mb-2">
+                                <i class="fas fa-user mr-2 text-purple-500"></i>Your Name
+                            </label>
+                            <input type="text" id="customerName" required 
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition"
+                                placeholder="Enter your name">
+                        </div>
+                        <div>
+                            <label class="block text-gray-700 font-medium mb-2">
+                                <i class="fas fa-phone mr-2 text-purple-500"></i>Phone Number
+                            </label>
+                            <input type="tel" id="customerPhone" required 
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition"
+                                placeholder="Enter your phone">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-3">
+                            <i class="fas fa-list mr-2 text-purple-500"></i>Select Service
+                        </label>
+                        <div id="servicesList" class="grid md:grid-cols-3 gap-4">
+                            <!-- Services loaded dynamically -->
+                        </div>
+                    </div>
+                    
+                    <div id="estimatedTime" class="hidden bg-purple-50 rounded-lg p-4 mb-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-600">Estimated Appointment Time</p>
+                                <p id="etaTime" class="text-2xl font-bold text-purple-600"></p>
+                            </div>
+                            <div>
+                                <p class="text-gray-600">People in Queue</p>
+                                <p id="queueCount" class="text-2xl font-bold text-purple-600"></p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" 
+                        class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-4 rounded-lg font-bold text-lg hover:opacity-90 transition transform hover:scale-[1.02]">
+                        <i class="fas fa-ticket-alt mr-2"></i>Book Now & Get Ticket
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Confirmation Modal -->
+    <div id="confirmationModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden fade-in">
+            <div class="bg-gradient-to-r from-green-500 to-emerald-500 text-white p-6 text-center">
+                <i class="fas fa-check-circle text-6xl mb-3"></i>
+                <h2 class="text-2xl font-bold">Booking Confirmed!</h2>
+            </div>
+            <div class="p-6">
+                <div id="printArea" class="ticket-print mx-auto border-2 border-dashed border-gray-300 rounded-lg">
+                    <p class="text-lg font-bold border-b-2 border-dashed pb-2 mb-3">✂ Smart Salon ✂</p>
+                    <p class="text-3xl font-bold text-purple-600" id="ticketNumber"></p>
+                    <p class="text-sm text-gray-500 mb-3">Ticket Number</p>
+                    <div class="text-left space-y-1 text-sm">
+                        <p><strong>Service:</strong> <span id="ticketService"></span></p>
+                        <p><strong>Time:</strong> <span id="ticketTime"></span></p>
+                        <p><strong>Name:</strong> <span id="ticketName"></span></p>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-4 pt-3 border-t-2 border-dashed">
+                        Please arrive 5 minutes early
+                    </p>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button onclick="printTicket()" class="flex-1 bg-purple-600 text-white py-3 rounded-lg font-medium hover:bg-purple-700 transition">
+                        <i class="fas fa-print mr-2"></i>Print Ticket
+                    </button>
+                    <button onclick="closeModal()" class="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg font-medium hover:bg-gray-300 transition">
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Check Status Page -->
+    <div id="checkPage" class="page">
+        <div class="max-w-2xl mx-auto py-12 px-4">
+            <div class="text-center mb-10">
+                <h1 class="text-4xl font-bold text-gray-800 mb-3">Check Your Status</h1>
+                <p class="text-gray-600">Enter your ticket number to see your position</p>
+            </div>
+            
+            <div class="bg-white rounded-2xl shadow-xl p-8">
+                <div class="flex gap-4 mb-6">
+                    <input type="text" id="checkTicketNo" 
+                        class="flex-1 px-4 py-3 border border-gray-300 rounded-lg text-lg focus:ring-2 focus:ring-purple-500"
+                        placeholder="Enter Ticket Number (e.g., 001)">
+                    <button onclick="checkStatus()" 
+                        class="bg-purple-600 text-white px-6 rounded-lg font-medium hover:bg-purple-700 transition">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+                
+                <div id="statusResult" class="hidden">
+                    <!-- Status shown here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Queue Display Page (TV) -->
+    <div id="displayPage" class="page">
+        <div class="queue-display min-h-screen text-white p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-5xl font-bold mb-2">
+                    <i class="fas fa-cut mr-3"></i>Smart Salon
+                </h1>
+                <p class="text-xl text-gray-300">Queue Display</p>
+            </div>
+            
+            <div class="grid lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
+                <!-- Now Serving -->
+                <div class="bg-gradient-to-br from-green-500 to-emerald-600 rounded-2xl p-8 shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fas fa-bell mr-3 pulse-animation"></i>NOW SERVING
+                    </h2>
+                    <div id="nowServing" class="space-y-4">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+                
+                <!-- Next in Queue -->
+                <div class="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-8 shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fas fa-users mr-3"></i>NEXT IN QUEUE
+                    </h2>
+                    <div id="nextQueue" class="space-y-3">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+                
+                <!-- Chairs Status -->
+                <div class="bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-8 shadow-2xl">
+                    <h2 class="text-2xl font-bold mb-6 flex items-center">
+                        <i class="fas fa-chair mr-3"></i>CHAIR STATUS
+                    </h2>
+                    <div id="chairsDisplay" class="grid grid-cols-2 gap-4">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-center mt-8 text-gray-400">
+                <p>Auto-refreshing every 5 seconds | <span id="currentTime"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Page -->
+    <div id="loginPage" class="page">
+        <div class="min-h-[80vh] flex items-center justify-center px-4">
+            <div class="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full">
+                <div class="text-center mb-8">
+                    <div class="w-20 h-20 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-user-lock text-3xl text-white"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800">Staff Login</h2>
+                    <p class="text-gray-500">Access admin or staff panel</p>
+                </div>
+                
+                <form onsubmit="login(event)">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 font-medium mb-2">Username</label>
+                        <input type="text" id="loginUsername" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <div class="mb-6">
+                        <label class="block text-gray-700 font-medium mb-2">Password</label>
+                        <input type="password" id="loginPassword" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    <button type="submit" 
+                        class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3 rounded-lg font-bold hover:opacity-90 transition">
+                        Login
+                    </button>
+                </form>
+                
+                <div class="mt-6 p-4 bg-gray-50 rounded-lg text-sm text-gray-600">
+                    <p class="font-medium mb-2">Demo Credentials:</p>
+                    <p>Admin: admin / admin123</p>
+                    <p>Staff: staff / staff123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard Page -->
+    <div id="dashboardPage" class="page">
+        <div class="max-w-7xl mx-auto py-8 px-4">
+            <div class="flex flex-wrap gap-4 mb-8">
+                <button onclick="showDashboardTab('queue')" class="dash-tab active bg-purple-600 text-white px-6 py-3 rounded-lg font-medium">
+                    <i class="fas fa-list-ol mr-2"></i>Queue Management
+                </button>
+                <button onclick="showDashboardTab('services')" class="dash-tab bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium admin-only">
+                    <i class="fas fa-scissors mr-2"></i>Services
+                </button>
+                <button onclick="showDashboardTab('chairs')" class="dash-tab bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium admin-only">
+                    <i class="fas fa-chair mr-2"></i>Chairs
+                </button>
+                <button onclick="showDashboardTab('reports')" class="dash-tab bg-gray-200 text-gray-700 px-6 py-3 rounded-lg font-medium admin-only">
+                    <i class="fas fa-chart-bar mr-2"></i>Reports
+                </button>
+            </div>
+            
+            <!-- Queue Tab -->
+            <div id="queueTab" class="dash-content">
+                <div class="grid lg:grid-cols-3 gap-6">
+                    <!-- Waiting Queue -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-clock text-amber-500 mr-2"></i>Waiting
+                        </h3>
+                        <div id="waitingList" class="space-y-3 max-h-96 overflow-y-auto">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- In Service -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-cut text-green-500 mr-2"></i>In Service
+                        </h3>
+                        <div id="inServiceList" class="space-y-3">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- Completed Today -->
+                    <div class="bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-check-circle text-blue-500 mr-2"></i>Completed Today
+                        </h3>
+                        <div id="completedList" class="space-y-3 max-h-96 overflow-y-auto">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Services Tab -->
+            <div id="servicesTab" class="dash-content hidden">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-gray-800">Manage Services</h3>
+                        <button onclick="showServiceModal()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700">
+                            <i class="fas fa-plus mr-2"></i>Add Service
+                        </button>
+                    </div>
+                    <div id="servicesTable" class="overflow-x-auto">
+                        <!-- Table filled dynamically -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Chairs Tab -->
+            <div id="chairsTab" class="dash-content hidden">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-gray-800">Manage Chairs</h3>
+                        <button onclick="addChair()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700">
+                            <i class="fas fa-plus mr-2"></i>Add Chair
+                        </button>
+                    </div>
+                    <div id="chairsGrid" class="grid md:grid-cols-4 gap-4">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Reports Tab -->
+            <div id="reportsTab" class="dash-content hidden">
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-gradient-to-r from-purple-500 to-indigo-500 text-white rounded-xl p-6">
+                        <h4 class="text-lg opacity-80">Today's Customers</h4>
+                        <p id="todayCustomers" class="text-4xl font-bold">0</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl p-6">
+                        <h4 class="text-lg opacity-80">Today's Revenue</h4>
+                        <p id="todayRevenue" class="text-4xl font-bold">$0</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl p-6">
+                        <h4 class="text-lg opacity-80">Avg Wait Time</h4>
+                        <p id="avgWaitTime" class="text-4xl font-bold">0 min</p>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">Service-wise Sales Today</h3>
+                    <div id="serviceSales" class="space-y-4">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service Modal -->
+    <div id="serviceModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full mx-4 p-6">
+            <h3 id="serviceModalTitle" class="text-xl font-bold mb-4">Add Service</h3>
+            <form onsubmit="saveService(event)">
+                <input type="hidden" id="serviceId">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2">Service Name</label>
+                    <input type="text" id="serviceName" required class="w-full px-4 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-gray-700 mb-2">Price ($)</label>
+                        <input type="number" id="servicePrice" required min="0" step="0.01" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 mb-2">Duration (min)</label>
+                        <input type="number" id="serviceDuration" required min="1" class="w-full px-4 py-2 border rounded-lg">
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" class="flex-1 bg-purple-600 text-white py-2 rounded-lg">Save</button>
+                    <button type="button" onclick="closeServiceModal()" class="flex-1 bg-gray-200 py-2 rounded-lg">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ============ DATABASE SIMULATION ============
+        const defaultData = {
+            users: [
+                { id: 1, username: 'admin', password: 'admin123', role: 'admin', name: 'Administrator' },
+                { id: 2, username: 'staff', password: 'staff123', role: 'staff', name: 'Staff Member' }
+            ],
+            services: [
+                { id: 1, name: 'Haircut', price: 25, duration: 15 },
+                { id: 2, name: 'Beard Trim', price: 15, duration: 10 },
+                { id: 3, name: 'Hair + Beard', price: 35, duration: 25 },
+                { id: 4, name: 'Facial', price: 40, duration: 30 },
+                { id: 5, name: 'Hair Color', price: 60, duration: 45 },
+                { id: 6, name: 'Kids Haircut', price: 18, duration: 15 }
+            ],
+            chairs: [
+                { id: 1, number: 1, status: 'free', currentBooking: null },
+                { id: 2, number: 2, status: 'free', currentBooking: null },
+                { id: 3, number: 3, status: 'free', currentBooking: null }
+            ],
+            bookings: [],
+            ticketCounter: 0,
+            settings: { salonName: 'Smart Salon' }
+        };
+
+        // Initialize or load data
+        function initData() {
+            if (!localStorage.getItem('salonData')) {
+                localStorage.setItem('salonData', JSON.stringify(defaultData));
+            }
+        }
+
+        function getData() {
+            return JSON.parse(localStorage.getItem('salonData'));
+        }
+
+        function saveData(data) {
+            localStorage.setItem('salonData', JSON.stringify(data));
+        }
+
+        function resetData() {
+            if (confirm('Reset all data to default? This will clear all bookings.')) {
+                localStorage.setItem('salonData', JSON.stringify(defaultData));
+                location.reload();
+            }
+        }
+
+        // ============ PAGE NAVIGATION ============
+        let currentUser = null;
+
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageName + 'Page').classList.add('active');
+            
+            if (pageName === 'booking') loadServices();
+            if (pageName === 'display') startDisplayRefresh();
+            if (pageName === 'dashboard') loadDashboard();
+        }
+
+        function showDashboardTab(tabName) {
+            document.querySelectorAll('.dash-tab').forEach(t => {
+                t.classList.remove('bg-purple-600', 'text-white');
+                t.classList.add('bg-gray-200', 'text-gray-700');
+            });
+            event.target.classList.remove('bg-gray-200', 'text-gray-700');
+            event.target.classList.add('bg-purple-600', 'text-white');
+            
+            document.querySelectorAll('.dash-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(tabName + 'Tab').classList.remove('hidden');
+            
+            if (tabName === 'queue') loadQueueManagement();
+            if (tabName === 'services') loadServicesTable();
+            if (tabName === 'chairs') loadChairsGrid();
+            if (tabName === 'reports') loadReports();
+        }
+
+        // ============ BOOKING SYSTEM ============
+        let selectedService = null;
+
+        function loadServices() {
+            const data = getData();
+            const container = document.getElementById('servicesList');
+            container.innerHTML = data.services.map(s => `
+                <div onclick="selectService(${s.id})" 
+                    class="service-card cursor-pointer border-2 rounded-xl p-4 transition hover:border-purple-500 ${selectedService === s.id ? 'border-purple-500 bg-purple-50' : 'border-gray-200'}"
+                    data-service-id="${s.id}">
+                    <h4 class="font-bold text-gray-800">${s.name}</h4>
+                    <p class="text-purple-600 font-bold">$${s.price}</p>
+                    <p class="text-sm text-gray-500"><i class="fas fa-clock mr-1"></i>${s.duration} min</p>
+                </div>
+            `).join('');
+        }
+
+        function selectService(serviceId) {
+            selectedService = serviceId;
+            document.querySelectorAll('.service-card').forEach(card => {
+                card.classList.remove('border-purple-500', 'bg-purple-50');
+                card.classList.add('border-gray-200');
+            });
+            document.querySelector(`[data-service-id="${serviceId}"]`).classList.add('border-purple-500', 'bg-purple-50');
+            
+            updateEstimatedTime();
+        }
+
+        function updateEstimatedTime() {
+            if (!selectedService) return;
+            
+            const data = getData();
+            const service = data.services.find(s => s.id === selectedService);
+            const waitingCount = data.bookings.filter(b => b.status === 'waiting').length;
+            const freeChairs = data.chairs.filter(c => c.status === 'free').length;
+            
+            let estimatedMinutes = 0;
+            if (freeChairs === 0) {
+                const avgWait = Math.ceil(waitingCount / data.chairs.length) * service.duration;
+                estimatedMinutes = avgWait;
+            }
+            
+            const eta = new Date(Date.now() + estimatedMinutes * 60000);
+            const timeStr = eta.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            
+            document.getElementById('etaTime').textContent = timeStr;
+            document.getElementById('queueCount').textContent = waitingCount;
+            document.getElementById('estimatedTime').classList.remove('hidden');
+        }
+
+        function submitBooking(e) {
+            e.preventDefault();
+            
+            if (!selectedService) {
+                alert('Please select a service');
+                return;
+            }
+            
+            const name = document.getElementById('customerName').value;
+            const phone = document.getElementById('customerPhone').value;
+            const data = getData();
+            const service = data.services.find(s => s.id === selectedService);
+            
+            // Generate ticket
+            data.ticketCounter++;
+            const ticketNo = String(data.ticketCounter).padStart(3, '0');
+            
+            // Calculate estimated time
+            const waitingCount = data.bookings.filter(b => b.status === 'waiting').length;
+            const freeChairs = data.chairs.filter(c => c.status === 'free').length;
+            let estimatedMinutes = 0;
+            if (freeChairs === 0) {
+                estimatedMinutes = Math.ceil((waitingCount + 1) / data.chairs.length) * service.duration;
+            }
+            const eta = new Date(Date.now() + estimatedMinutes * 60000);
+            
+            const booking = {
+                id: Date.now(),
+                ticketNo,
+                customerName: name,
+                customerPhone: phone,
+                serviceId: selectedService,
+                serviceName: service.name,
+                servicePrice: service.price,
+                serviceDuration: service.duration,
+                status: 'waiting',
+                estimatedTime: eta.toISOString(),
+                createdAt: new Date().toISOString(),
+                chairId: null,
+                startedAt: null,
+                completedAt: null
+            };
+            
+            data.bookings.push(booking);
+            saveData(data);
+            
+            // Show confirmation
+            document.getElementById('ticketNumber').textContent = ticketNo;
+            document.getElementById('ticketService').textContent = service.name;
+            document.getElementById('ticketTime').textContent = eta.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            document.getElementById('ticketName').textContent = name;
+            
+            document.getElementById('confirmationModal').classList.remove('hidden');
+            document.getElementById('confirmationModal').classList.add('flex');
+            
+            // Reset form
+            document.getElementById('bookingForm').reset();
+            selectedService = null;
+            document.getElementById('estimatedTime').classList.add('hidden');
+            loadServices();
+        }
+
+        function closeModal() {
+            document.getElementById('confirmationModal').classList.add('hidden');
+            document.getElementById('confirmationModal').classList.remove('flex');
+        }
+
+        function printTicket() {
+            window.print();
+        }
+
+        // ============ CHECK STATUS ============
+        function checkStatus() {
+            const ticketNo = document.getElementById('checkTicketNo').value.padStart(3, '0');
+            const data = getData();
+            const booking = data.bookings.find(b => b.ticketNo === ticketNo);
+            
+            const resultDiv = document.getElementById('statusResult');
+            
+            if (!booking) {
+                resultDiv.innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+                        <i class="fas fa-times-circle text-5xl text-red-500 mb-3"></i>
+                        <p class="text-xl font-bold text-red-600">Ticket Not Found</p>
+                        <p class="text-gray-600">Please check the ticket number</p>
+                    </div>
+                `;
+            } else {
+                const waitingBefore = data.bookings.filter(b => 
+                    b.status === 'waiting' && b.id < booking.id
+                ).length;
+                
+                const statusColors = {
+                    waiting: 'bg-amber-100 text-amber-700',
+                    serving: 'bg-green-100 text-green-700',
+                    done: 'bg-blue-100 text-blue-700'
+                };
+                
+                const statusIcons = {
+                    waiting: 'fa-clock',
+                    serving: 'fa-cut',
+                    done: 'fa-check-circle'
+                };
+                
+                resultDiv.innerHTML = `
+                    <div class="bg-white border rounded-lg p-6">
+                        <div class="text-center mb-6">
+                            <p class="text-5xl font-bold text-purple-600 mb-2">${booking.ticketNo}</p>
+                            <span class="px-4 py-2 rounded-full text-lg font-medium ${statusColors[booking.status]}">
+                                <i class="fas ${statusIcons[booking.status]} mr-2"></i>
+                                ${booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
+                            </span>
+                        </div>
+                        <div class="space-y-3 text-gray-700">
+                            <div class="flex justify-between py-2 border-b">
+                                <span>Service</span>
+                                <span class="font-medium">${booking.serviceName}</span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b">
+                                <span>Estimated Time</span>
+                                <span class="font-medium">${new Date(booking.estimatedTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                            </div>
+                            ${booking.status === 'waiting' ? `
+                            <div class="flex justify-between py-2 border-b">
+                                <span>Position in Queue</span>
+                                <span class="font-medium text-purple-600">#${waitingBefore + 1}</span>
+                            </div>
+                            ` : ''}
+                            ${booking.chairId ? `
+                            <div class="flex justify-between py-2 border-b">
+                                <span>Chair Number</span>
+                                <span class="font-medium">Chair ${booking.chairId}</span>
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+            resultDiv.classList.remove('hidden');
+        }
+
+        // ============ QUEUE DISPLAY ============
+        let displayInterval;
+
+        function startDisplayRefresh() {
+            updateQueueDisplay();
+            clearInterval(displayInterval);
+            displayInterval = setInterval(updateQueueDisplay, 5000);
+        }
+
+        function updateQueueDisplay() {
+            const data = getData();
+            
+            // Now Serving
+            const serving = data.bookings.filter(b => b.status === 'serving');
+            document.getElementById('nowServing').innerHTML = serving.length ? serving.map(b => `
+                <div class="bg-white/20 rounded-lg p-4">
+                    <p class="text-4xl font-bold">${b.ticketNo}</p>
+                    <p class="text-lg">Chair ${b.chairId} - ${b.serviceName}</p>
+                </div>
+            `).join('') : '<p class="text-white/60 text-lg">No one being served</p>';
+            
+            // Next in Queue
+            const waiting = data.bookings.filter(b => b.status === 'waiting').slice(0, 5);
+            document.getElementById('nextQueue').innerHTML = waiting.length ? waiting.map((b, i) => `
+                <div class="bg-white/20 rounded-lg p-3 flex justify-between items-center">
+                    <span class="text-2xl font-bold">${b.ticketNo}</span>
+                    <span class="text-sm">${b.serviceName}</span>
+                </div>
+            `).join('') : '<p class="text-white/60 text-lg">Queue is empty</p>';
+            
+            // Chairs
+            document.getElementById('chairsDisplay').innerHTML = data.chairs.map(c => `
+                <div class="rounded-lg p-4 text-center ${c.status === 'free' ? 'bg-green-500/30' : 'bg-red-500/30'}">
+                    <i class="fas fa-chair text-3xl mb-2"></i>
+                    <p class="font-bold">Chair ${c.number}</p>
+                    <p class="text-sm">${c.status === 'free' ? 'FREE' : 'BUSY'}</p>
+                </div>
+            `).join('');
+            
+            // Time
+            document.getElementById('currentTime').textContent = new Date().toLocaleTimeString();
+        }
+
+        // ============ LOGIN SYSTEM ============
+        function login(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            const data = getData();
+            
+            const user = data.users.find(u => u.username === username && u.password === password);
+            
+            if (user) {
+                currentUser = user;
+                sessionStorage.setItem('currentUser', JSON.stringify(user));
+                
+                document.getElementById('authButtons').classList.add('hidden');
+                document.getElementById('userMenu').classList.remove('hidden');
+                document.getElementById('userMenu').classList.add('flex');
+                document.getElementById('userName').textContent = user.name;
+                
+                // Show/hide admin elements
+                if (user.role !== 'admin') {
+                    document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+                }
+                
+                showPage('dashboard');
+            } else {
+                alert('Invalid credentials!');
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            sessionStorage.removeItem('currentUser');
+            document.getElementById('authButtons').classList.remove('hidden');
+            document.getElementById('userMenu').classList.add('hidden');
+            showPage('booking');
+        }
+
+        function checkAuth() {
+            const saved = sessionStorage.getItem('currentUser');
+            if (saved) {
+                currentUser = JSON.parse(saved);
+                document.getElementById('authButtons').classList.add('hidden');
+                document.getElementById('userMenu').classList.remove('hidden');
+                document.getElementById('userMenu').classList.add('flex');
+                document.getElementById('userName').textContent = currentUser.name;
+            }
+        }
+
+        // ============ DASHBOARD ============
+        function loadDashboard() {
+            if (currentUser?.role !== 'admin') {
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+            }
+            loadQueueManagement();
+        }
+
+        function loadQueueManagement() {
+            const data = getData();
+            const today = new Date().toDateString();
+            
+            // Waiting
+            const waiting = data.bookings.filter(b => b.status === 'waiting');
+            document.getElementById('waitingList').innerHTML = waiting.length ? waiting.map(b => `
+                <div class="bg-amber-50 rounded-lg p-4 border border-amber-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-2xl font-bold text-amber-600">${b.ticketNo}</span>
+                        <span class="text-sm text-gray-500">${new Date(b.estimatedTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                    </div>
+                    <p class="font-medium">${b.customerName}</p>
+                    <p class="text-sm text-gray-600">${b.serviceName}</p>
+                    <button onclick="callNext(${b.id})" class="mt-3 w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 transition">
+                        <i class="fas fa-phone mr-1"></i>Call to Chair
+                    </button>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-center py-8">No waiting customers</p>';
+            
+            // In Service
+            const serving = data.bookings.filter(b => b.status === 'serving');
+            document.getElementById('inServiceList').innerHTML = serving.length ? serving.map(b => `
+                <div class="bg-green-50 rounded-lg p-4 border border-green-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-2xl font-bold text-green-600">${b.ticketNo}</span>
+                        <span class="bg-green-500 text-white px-2 py-1 rounded text-sm">Chair ${b.chairId}</span>
+                    </div>
+                    <p class="font-medium">${b.customerName}</p>
+                    <p class="text-sm text-gray-600">${b.serviceName} (${b.serviceDuration} min)</p>
+                    <button onclick="markDone(${b.id})" class="mt-3 w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition">
+                        <i class="fas fa-check mr-1"></i>Mark Done
+                    </button>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-center py-8">No customers being served</p>';
+            
+            // Completed Today
+            const completed = data.bookings.filter(b => 
+                b.status === 'done' && new Date(b.completedAt).toDateString() === today
+            ).reverse();
+            document.getElementById('completedList').innerHTML = completed.length ? completed.map(b => `
+                <div class="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-blue-600">${b.ticketNo}</span>
+                        <span class="text-sm text-gray-500">${b.serviceName}</span>
+                    </div>
+                    <p class="text-sm text-gray-600">${b.customerName}</p>
+                </div>
+            `).join('') : '<p class="text-gray-500 text-center py-8">No completed services today</p>';
+        }
+
+        function callNext(bookingId) {
+            const data = getData();
+            const booking = data.bookings.find(b => b.id === bookingId);
+            const freeChair = data.chairs.find(c => c.status === 'free');
+            
+            if (!freeChair) {
+                alert('No free chairs available!');
+                return;
+            }
+            
+            booking.status = 'serving';
+            booking.chairId = freeChair.number;
+            booking.startedAt = new Date().toISOString();
+            
+            freeChair.status = 'busy';
+            freeChair.currentBooking = bookingId;
+            
+            saveData(data);
+            loadQueueManagement();
+        }
+
+        function markDone(bookingId) {
+            const data = getData();
+            const booking = data.bookings.find(b => b.id === bookingId);
+            const chair = data.chairs.find(c => c.currentBooking === bookingId);
+            
+            booking.status = 'done';
+            booking.completedAt = new Date().toISOString();
+            
+            if (chair) {
+                chair.status = 'free';
+                chair.currentBooking = null;
+            }
+            
+            saveData(data);
+            loadQueueManagement();
+        }
+
+        // ============ SERVICES MANAGEMENT ============
+        function loadServicesTable() {
+            const data = getData();
+            document.getElementById('servicesTable').innerHTML = `
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="text-left py-3 px-4">Service</th>
+                            <th class="text-left py-3 px-4">Price</th>
+                            <th class="text-left py-3 px-4">Duration</th>
+                            <th class="text-left py-3 px-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.services.map(s => `
+                            <tr class="border-t">
+                                <td class="py-3 px-4 font-medium">${s.name}</td>
+                                <td class="py-3 px-4">$${s.price}</td>
+                                <td class="py-3 px-4">${s.duration} min</td>
+                                <td class="py-3 px-4">
+                                    <button onclick="editService(${s.id})" class="text-blue-600 hover:text-blue-800 mr-3">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button onclick="deleteService(${s.id})" class="text-red-600 hover:text-red-800">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function showServiceModal(serviceId = null) {
+            const modal = document.getElementById('serviceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            if (serviceId) {
+                const data = getData();
+                const service = data.services.find(s => s.id === serviceId);
+                document.getElementById('serviceModalTitle').textContent = 'Edit Service';
+                document.getElementById('serviceId').value = serviceId;
+                document.getElementById('serviceName').value = service.name;
+                document.getElementById('servicePrice').value = service.price;
+                document.getElementById('serviceDuration').value = service.duration;
+            } else {
+                document.getElementById('serviceModalTitle').textContent = 'Add Service';
+                document.getElementById('serviceId').value = '';
+                document.getElementById('serviceName').value = '';
+                document.getElementById('servicePrice').value = '';
+                document.getElementById('serviceDuration').value = '';
+            }
+        }
+
+        function closeServiceModal() {
+            document.getElementById('serviceModal').classList.add('hidden');
+            document.getElementById('serviceModal').classList.remove('flex');
+        }
+
+        function saveService(e) {
+            e.preventDefault();
+            const data = getData();
+            const id = document.getElementById('serviceId').value;
+            
+            const serviceData = {
+                name: document.getElementById('serviceName').value,
+                price: parseFloat(document.getElementById('servicePrice').value),
+                duration: parseInt(document.getElementById('serviceDuration').value)
+            };
+            
+            if (id) {
+                const service = data.services.find(s => s.id === parseInt(id));
+                Object.assign(service, serviceData);
+            } else {
+                serviceData.id = Date.now();
+                data.services.push(serviceData);
+            }
+            
+            saveData(data);
+            closeServiceModal();
+            loadServicesTable();
+        }
+
+        function editService(id) {
+            showServiceModal(id);
+        }
+
+        function deleteService(id) {
+            if (confirm('Delete this service?')) {
+                const data = getData();
+                data.services = data.services.filter(s => s.id !== id);
+                saveData(data);
+                loadServicesTable();
+            }
+        }
+
+        // ============ CHAIRS MANAGEMENT ============
+        function loadChairsGrid() {
+            const data = getData();
+            document.getElementById('chairsGrid').innerHTML = data.chairs.map(c => `
+                <div class="rounded-xl p-6 text-center ${c.status === 'free' ? 'bg-green-100 border-2 border-green-300' : 'bg-red-100 border-2 border-red-300'}">
+                    <i class="fas fa-chair text-4xl ${c.status === 'free' ? 'text-green-600' : 'text-red-600'} mb-3"></i>
+                    <h4 class="text-xl font-bold">Chair ${c.number}</h4>
+                    <p class="text-sm ${c.status === 'free' ? 'text-green-600' : 'text-red-600'} mb-3">${c.status.toUpperCase()}</p>
+                    <button onclick="deleteChair(${c.id})" class="text-red-500 hover:text-red-700">
+                        <i class="fas fa-trash"></i> Remove
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addChair() {
+            const data = getData();
+            const maxNum = Math.max(0, ...data.chairs.map(c => c.number));
+            data.chairs.push({
+                id: Date.now(),
+                number: maxNum + 1,
+                status: 'free',
+                currentBooking: null
+            });
+            saveData(data);
+            loadChairsGrid();
+        }
+
+        function deleteChair(id) {
+            const data = getData();
+            const chair = data.chairs.find(c => c.id === id);
+            if (chair.status === 'busy') {
+                alert('Cannot delete a busy chair!');
+                return;
+            }
+            if (confirm('Delete this chair?')) {
+                data.chairs = data.chairs.filter(c => c.id !== id);
+                saveData(data);
+                loadChairsGrid();
+            }
+        }
+
+        // ============ REPORTS ============
+        function loadReports() {
+            const data = getData();
+            const today = new Date().toDateString();
+            
+            const todayBookings = data.bookings.filter(b => 
+                b.status === 'done' && new Date(b.completedAt).toDateString() === today
+            );
+            
+            document.getElementById('todayCustomers').textContent = todayBookings.length;
+            
+            const revenue = todayBookings.reduce((sum, b) => sum + b.servicePrice, 0);
+            document.getElementById('todayRevenue').textContent = '$' + revenue.toFixed(2);
+            
+            // Avg wait time
+            let totalWait = 0;
+            todayBookings.forEach(b => {
+                if (b.startedAt && b.createdAt) {
+                    totalWait += (new Date(b.startedAt) - new Date(b.createdAt)) / 60000;
+                }
+            });
+            const avgWait = todayBookings.length ? Math.round(totalWait / todayBookings.length) : 0;
+            document.getElementById('avgWaitTime').textContent = avgWait + ' min';
+            
+            // Service breakdown
+            const serviceStats = {};
+            todayBookings.forEach(b => {
+                if (!serviceStats[b.serviceName]) {
+                    serviceStats[b.serviceName] = { count: 0, revenue: 0 };
+                }
+                serviceStats[b.serviceName].count++;
+                serviceStats[b.serviceName].revenue += b.servicePrice;
+            });
+            
+            document.getElementById('serviceSales').innerHTML = Object.keys(serviceStats).length ? 
+                Object.entries(serviceStats).map(([name, stat]) => `
+                    <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                        <div>
+                            <p class="font-medium">${name}</p>
+                            <p class="text-sm text-gray-500">${stat.count} customers</p>
+                        </div>
+                        <p class="text-xl font-bold text-green-600">$${stat.revenue.toFixed(2)}</p>
+                    </div>
+                `).join('') : '<p class="text-gray-500 text-center py-8">No sales today</p>';
+        }
+
+        // ============ INITIALIZATION ============
+        document.addEventListener('DOMContentLoaded', function() {
+            initData();
+            checkAuth();
+            loadServices();
+        });
+    </script>
+</body>
+</html>
